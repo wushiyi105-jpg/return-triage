@@ -3,7 +3,7 @@ requires = ["hatchling>=1.25"]
 build-backend = "hatchling.build"
 
 [project]
-name = "tuihuo"
+name = "return_triage"
 version = "0.1.0"
 description = "退货分诊：客服工单分流工具"
 readme = "README.md"
@@ -26,10 +26,10 @@ dev = [
 ]
 
 [project.scripts]
-tuihuo = "tuihuo.iface.cli:app"
+return_triage = "return_triage.iface.cli:app"
 
 [tool.hatch.build.targets.wheel]
-packages = ["tuihuo"]
+packages = ["return_triage"]
 
 [tool.ruff]
 line-length = 100
@@ -39,4 +39,4 @@ target-version = "py310"
 select = ["E", "F", "I", "UP", "B"]
 
 [tool.ruff.lint.isort]
-known-first-party = ["tuihuo"]
+known-first-party = ["return_triage"]

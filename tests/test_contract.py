@@ -1,4 +1,4 @@
-"""Stage-A contract tests for tuihuo."""
+"""Stage-A contract tests for return_triage."""
 from __future__ import annotations
 
 import json
@@ -8,12 +8,12 @@ from typing import Any
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from tuihuo.domain.engine import CaseValidationError, build_draft, canonical_digest
-from tuihuo.iface.cli import app
-from tuihuo.iface.web import app as web_app
+from return_triage.domain.engine import CaseValidationError, build_draft, canonical_digest
+from return_triage.iface.cli import app
+from return_triage.iface.web import app as web_app
 
 ROOT = Path(__file__).resolve().parents[1]
-SAMPLE_PATH = ROOT / "examples" / "tuihuo-case.json"
+SAMPLE_PATH = ROOT / "examples" / "return-triage-case.json"
 runner = CliRunner()
 client = TestClient(web_app)
 
@@ -24,7 +24,7 @@ def sample() -> dict[str, Any]:
 
 def test_sample_is_synthetic_and_complete() -> None:
     case = sample()
-    assert case["case_id"] == "tuihuo-synthetic-001"
+    assert case["case_id"] == "return-triage-synthetic-001"
     assert case["facts"]["synthetic"] is True
     assert case["sources"]
 

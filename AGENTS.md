@@ -1,6 +1,6 @@
 # AGENTS.md
 
-本仓属于 `next40-20261210`，任务 ID `next40-15-tuihuo-20261210`。
+本仓属于 `next40-20261210`，任务 ID `next40-15-return-triage-20261210`。
 
 ## 必读
 
@@ -10,8 +10,8 @@
 
 ## 工程入口
 
-- CLI：`python -m tuihuo intake --input examples/tuihuo-case.json`
-- Web：`uvicorn tuihuo.iface.web:app`
+- CLI：`python -m return_triage intake --input examples/return-triage-case.json`
+- Web：`uvicorn return_triage.iface.web:app`
 - 测试：`pytest -q`
 - 静态检查：`ruff check .`
 

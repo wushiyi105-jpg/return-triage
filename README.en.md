@@ -20,8 +20,8 @@ The model performs semantic judgement, evidence selection, attribution, routing,
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
-python -m tuihuo intake --input examples/tuihuo-case.json --out draft.json
-uvicorn tuihuo.iface.web:app --reload
+python -m return_triage intake --input examples/return-triage-case.json --out draft.json
+uvicorn return_triage.iface.web:app --reload
 ```
 
 ## Author

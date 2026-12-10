@@ -1,4 +1,4 @@
-"""FastAPI entry point for tuihuo."""
+"""FastAPI entry point for return_triage."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -8,8 +8,8 @@ from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from fastapi.templating import Jinja2Templates
 
-from tuihuo import __version__
-from tuihuo.domain.engine import CaseValidationError, build_draft
+from return_triage import __version__
+from return_triage.domain.engine import CaseValidationError, build_draft
 
 app = FastAPI(title="退货分诊", version=__version__)
 templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))
