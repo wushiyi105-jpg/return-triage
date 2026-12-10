@@ -153,6 +153,7 @@ def test_confirm_checks_digest(sample_case: dict[str, Any], configured: Any) -> 
 
 
 def test_web_flow(sample_case: dict[str, Any], configured: Any) -> None:
+    configured.answer(build_output(build_facts(sample_case)))
     client = TestClient(web_app)
     created = client.post("/reviews", json=sample_case)
     assert created.status_code == 200, created.text
