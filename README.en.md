@@ -1,18 +1,24 @@
-# 退货分诊
+# 退货分诊 (Return Triage)
 
-客服工单分流工具. This repository is an independent task tool for the "电商/零售" domain, not a generic chat wrapper.
+A customer-service tool that routes return tickets. Given a batch of return requests, it produces a reviewable **triage sheet with reply drafts**.
 
-## Stage
+## What it solves
 
-Stage A: original repository skeleton. The runtime model path is not implemented yet. The CLI and Web entry points currently validate input, summarize deterministic facts, and emit a `model_pending` draft only. Stage B will add the real model call, confirmation, persistence, and export.
+The program computes the hard facts: return windows by reason code (15 days for quality issues, 7 days otherwise), days since delivery and days left, responsibility (merchant / buyer / logistics / pending), refund type and amount, freight bearer, the queues a ticket may enter, the priority band, and the SLA. It also flags out-of-window tickets, missing evidence, repeat returns, high-value tickets, and logistics delays.
 
-## Core model task
+The runtime model then does what code cannot: it picks a queue and priority inside the allowed sets, explains the routing, and drafts a pending customer reply. The model may not rewrite responsibility, refund type or amount, and the seven gate families must pass before a sheet is produced.
 
-> 结合工单事实选择退货处理队列并生成待确认客服回复
+## Gate families
 
-Formal artifact: 退货分办单与回复草稿
-
-The model performs semantic judgement, evidence selection, attribution, routing, or generation. Amounts, ratios, thresholds, and eligibility are computed by code first and cannot be rewritten by the model. Missing model configuration, timeouts, invalid output, and unknown references keep an explicit failure state; they never fabricate success.
+| Gate | Blocks |
+| --- | --- |
+| G1 structure | summary 80-500 chars; exact key sets, enums, basis 40-260, reply 40-300 |
+| G2 coverage | decisions and replies must cover every ticket exactly once |
+| G3 compliance | queue and priority inside allowed sets; responsibility and refund type equal code output; amount within ¥0.01 |
+| G4 numbers | every number must trace back to that ticket or the summary block; no cross-ticket borrowing |
+| G5 consistency | rejections cite policy and never promise refunds; evidence requests ask for material; pending verification never promises a full refund; exchanges say exchange; partial refunds say compensation |
+| G6 references | mentioned ticket ids must exist |
+| G7 wording | no absolute promises, review deletion, cashback, private transfers, threats or harassment |
 
 ## Quick start
 
@@ -20,10 +26,21 @@ The model performs semantic judgement, evidence selection, attribution, routing,
 python -m venv .venv
 . .venv/bin/activate
 pip install -e ".[dev]"
+
 python -m return_triage intake --input examples/return-triage-case.json --out draft.json
+
+export LLM_BASE_URL=https://your-endpoint/v1
+export LLM_MODEL=your-model
+python -m return_triage run --input examples/return-triage-case.json --out review.json
+python -m return_triage show --review RT-XXXXXXXXXXXX
+
 uvicorn return_triage.iface.web:app --reload
 ```
 
+## Failure behaviour
+
+Missing model configuration, timeouts, non-2xx responses, non-JSON bodies and key-set violations fail loudly; the CLI exits with code 3 and the Web API returns 502. Gate failures raise a report listing every failed rule and store nothing.
+
 ## Author
 
-Xiaomi · GitHub @wushiyi105-jpg · 17612850106
+小米 · GitHub @wushiyi105-jpg · 17612850106

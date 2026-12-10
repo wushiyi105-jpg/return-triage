@@ -3,5 +3,7 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .ruff_cache/
+build/
+evidence/
 data/*.db
 draft.json

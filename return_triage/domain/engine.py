@@ -1,66 +1,43 @@
-"""Deterministic validation and stage-A draft shell for return_triage."""
+"""Orchestration for return-triage: intake → hard facts → model → gates → sheet."""
 from __future__ import annotations
 
+import copy
 import hashlib
 import json
-from pathlib import Path
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
-REQUIRED_FIELDS = ("case_id", "title", "context", "facts", "sources")
-ARTIFACT_KIND = "退货分办单与回复草稿"
-MODEL_TASK = "结合工单事实选择退货处理队列并生成待确认客服回复"
+from return_triage.domain.facts import build_facts
+from return_triage.domain.gate import GateRejected, check_output, require_pass
+from return_triage.domain.model import ModelConfig, Transport, call_model, config_from_env
+from return_triage.domain.render import render_sheet
+from return_triage.domain.spec import (
+    ARTIFACT_KIND,
+    MODEL_TASK,
+    CaseValidationError,
+    canonical_digest,
+    load_case,
+    validate_case,
+)
+
+CST = timezone(timedelta(hours=8))
 
 
-class CaseValidationError(ValueError):
-    """Raised when an input case misses required facts or sources."""
+def now_text() -> str:
+    return datetime.now(CST).isoformat(timespec="seconds")
 
 
-def load_case(path: Path) -> dict[str, Any]:
-    data = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(data, dict):
-        raise CaseValidationError("case root must be a JSON object")
-    return data
-
-
-def _text(value: Any, field: str) -> str:
-    if not isinstance(value, str) or not value.strip():
-        raise CaseValidationError(f"{field} must be a non-empty string")
-    return value.strip()
-
-
-def validate_case(case: dict[str, Any]) -> None:
-    for field in REQUIRED_FIELDS:
-        if field not in case:
-            raise CaseValidationError(f"missing field: {field}")
-    for field in ("case_id", "title", "context"):
-        _text(case[field], field)
-    facts = case["facts"]
-    if not isinstance(facts, (dict, list)) or not facts:
-        raise CaseValidationError("facts must be a non-empty object or array")
-    sources = case["sources"]
-    if not isinstance(sources, list) or not sources:
-        raise CaseValidationError("sources must be a non-empty array")
-    for index, source in enumerate(sources):
-        if not isinstance(source, dict):
-            raise CaseValidationError(f"sources[{index}] must be an object")
-        _text(source.get("name"), f"sources[{index}].name")
-        _text(source.get("version"), f"sources[{index}].version")
-
-
-def canonical_digest(case: dict[str, Any]) -> str:
-    payload = json.dumps(case, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(payload.encode("utf-8")).hexdigest()
+def _digest(payload: Any) -> str:
+    text = json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def build_draft(case: dict[str, Any]) -> dict[str, Any]:
+    """Stage-A compatible draft: validated shell with hard facts and no model output."""
     validate_case(case)
-    facts = case["facts"]
-    source_refs = [
-        {"name": item["name"].strip(), "version": item["version"].strip()}
-        for item in case["sources"]
-    ]
+    facts = build_facts(case)
     return {
-        "schema_version": "0.1",
+        "schema_version": "0.2",
         "case_id": case["case_id"].strip(),
         "status": "model_pending",
         "stage": "bootstrap",
@@ -68,13 +45,163 @@ def build_draft(case: dict[str, Any]) -> dict[str, Any]:
         "model_task": MODEL_TASK,
         "input_sha256": canonical_digest(case),
         "hard_fact_summary": {
-            "fact_groups": len(facts),
-            "source_count": len(source_refs),
-            "source_versions": sorted({item["version"] for item in source_refs}),
+            "tickets": facts["counts"]["tickets"],
+            "urgent": facts["counts"]["urgent"],
+            "evidence_missing": facts["counts"]["evidence_missing"],
+            "risk_review": facts["counts"]["risk_review"],
+            "refund_total": facts["counts"]["refund_total"],
         },
-        "source_refs": source_refs,
+        "source_refs": [
+            {"name": item["name"].strip(), "version": item["version"].strip()}
+            for item in case["sources"]
+        ],
         "notice": (
-            "阶段 A 仅完成输入校验与草稿壳；正式结果必须由运行时模型基于上述事实和来源生成，"
-            "并经 schema、数字与引用校验后由用户确认保存。"
+            "阶段 A 仅完成输入校验与硬事实测算；"
+            "队列选择、分流依据与客服回复必须由运行时模型生成并通过门禁。"
         ),
     }
+
+
+def _assemble(
+    case: dict[str, Any],
+    facts: dict[str, Any],
+    output: dict[str, Any],
+    report: dict[str, Any],
+    edited: bool,
+) -> dict[str, Any]:
+    input_sha = canonical_digest(case)
+    facts_sha = _digest(facts)
+    model_sha = _digest(output)
+    final_sha = _digest(
+        {
+            "input": input_sha,
+            "facts": facts_sha,
+            "output": model_sha,
+            "edited": edited,
+            "gate": report["passed"],
+        }
+    )
+    review = {
+        "schema_version": "0.2",
+        "review_id": f"RT-{final_sha[:12].upper()}",
+        "case_id": case["case_id"].strip(),
+        "title": case["title"].strip(),
+        "status": "validated",
+        "stage": "B",
+        "artifact_kind": ARTIFACT_KIND,
+        "model_task": MODEL_TASK,
+        "input_sha256": input_sha,
+        "hard_facts_sha256": facts_sha,
+        "model_output_sha256": model_sha,
+        "final_sha256": final_sha,
+        "edited": edited,
+        "created_at": now_text(),
+        "source_refs": [
+            {"name": item["name"].strip(), "version": item["version"].strip()}
+            for item in case["sources"]
+        ],
+        "hard_facts": facts,
+        "model_output": output,
+        "gate": report,
+    }
+    review["triage_markdown"] = render_sheet(review)
+    return review
+
+
+def run_review(
+    case: dict[str, Any],
+    config: ModelConfig | None = None,
+    transport: Transport | None = None,
+) -> dict[str, Any]:
+    validate_case(case)
+    facts = build_facts(case)
+    cfg = config if config is not None else config_from_env()
+    output, requests = call_model(case, facts, config=cfg, transport=transport)
+    report = check_output(output, facts)
+    require_pass(report)
+    review = _assemble(case, facts, output, report, edited=False)
+    review["model_meta"] = {
+        "base_url": cfg.base_url,
+        "model": cfg.model,
+        "http_requests": requests,
+        "temperature": 0,
+    }
+    return review
+
+
+def apply_edits(
+    review: dict[str, Any], replies: list[dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    """Only the customer reply drafts may be edited; routing stays model/program owned."""
+    if review.get("status") == "confirmed":
+        raise ValueError("已确认的分办单不可再改写")
+    output = copy.deepcopy(review["model_output"])
+    if replies is not None:
+        if not isinstance(replies, list) or not all(isinstance(item, dict) for item in replies):
+            raise ValueError("replies 必须是对象数组")
+        output["replies"] = [
+            {
+                "ticket_id": str(item.get("ticket_id", "")),
+                "tone": str(item.get("tone", "")),
+                "text": str(item.get("text", "")).strip(),
+            }
+            for item in replies
+        ]
+    report = check_output(output, review["hard_facts"])
+    require_pass(report)
+    edited = {
+        **review,
+        "status": "validated",
+        "edited": True,
+        "model_output": output,
+        "gate": report,
+        "updated_at": now_text(),
+    }
+    model_sha = _digest(output)
+    final_sha = _digest(
+        {
+            "input": edited["input_sha256"],
+            "facts": edited["hard_facts_sha256"],
+            "output": model_sha,
+            "edited": True,
+            "gate": True,
+        }
+    )
+    edited["final_sha256"] = final_sha
+    edited["model_output_sha256"] = model_sha
+    edited["review_id"] = f"RT-{final_sha[:12].upper()}"
+    edited["triage_markdown"] = render_sheet(edited)
+    return edited
+
+
+def confirm_review(review: dict[str, Any]) -> dict[str, Any]:
+    if review.get("status") == "confirmed":
+        return review
+    recomputed = _digest(
+        {
+            "input": review["input_sha256"],
+            "facts": review["hard_facts_sha256"],
+            "output": _digest(review["model_output"]),
+            "edited": bool(review.get("edited")),
+            "gate": bool(review["gate"]["passed"]),
+        }
+    )
+    if recomputed != review["final_sha256"]:
+        raise ValueError("内容摘要与确认记录不一致，拒绝确认")
+    confirmed = copy.deepcopy(review)
+    confirmed["status"] = "confirmed"
+    confirmed["confirmed_at"] = now_text()
+    confirmed["triage_markdown"] = render_sheet(confirmed)
+    return confirmed
+
+
+__all__ = [
+    "CaseValidationError",
+    "GateRejected",
+    "apply_edits",
+    "build_draft",
+    "confirm_review",
+    "load_case",
+    "now_text",
+    "run_review",
+]

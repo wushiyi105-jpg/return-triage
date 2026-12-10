@@ -1,40 +1,174 @@
 {
   "case_id": "return-triage-synthetic-001",
-  "title": "退货分诊",
-  "context": "合成输入，仅用于建仓与契约测试；正式任务须替换为真实授权数据并标注来源版本。",
+  "title": "退货分诊 · 合成客服工单包",
+  "context": "合成家居旗舰店 2026-11 的一批退货工单，覆盖破损、发错货、质量问题、尺码、无理由、空包与物流超时七类原因，用于验证分诊规则与模型分流。",
   "facts": {
     "synthetic": true,
-    "scenario": "合成样例：退货分诊；仅用于建仓与契约测试，不代表真实业务记录",
-    "product": {
-      "sku": "SYN-SKU-001",
-      "title": "合成商品"
+    "store": {
+      "name": "合成家居旗舰店",
+      "channel": "天猫"
     },
-    "price_records": [
+    "tickets": [
       {
-        "channel": "合成渠道",
-        "price": 99.0,
-        "currency": "CNY"
-      }
-    ],
-    "reviews": [
+        "ticket_id": "T-001",
+        "order_id": "SO-2026-1001",
+        "sku": "CAB-120-WAL",
+        "title": "实木餐边柜 120cm 胡桃色",
+        "paid_amount": 268.0,
+        "delivery_date": "2026-11-20",
+        "request_date": "2026-11-22",
+        "reason_code": "QC-DAMAGE",
+        "reason_text": "外箱压扁，柜门玻璃碎裂",
+        "has_photo": true,
+        "opened": false,
+        "repeat_returns": 0,
+        "member_level": "普通"
+      },
       {
-        "rating": 2,
-        "text": "合成评论"
+        "ticket_id": "T-002",
+        "order_id": "SO-2026-1002",
+        "sku": "CAB-080-OAK",
+        "title": "橡木边几 80cm",
+        "paid_amount": 129.0,
+        "delivery_date": "2026-11-18",
+        "request_date": "2026-11-21",
+        "reason_code": "QC-DAMAGE",
+        "reason_text": "说是有划痕，但没有发图片",
+        "has_photo": false,
+        "opened": true,
+        "repeat_returns": 1,
+        "member_level": "普通"
+      },
+      {
+        "ticket_id": "T-003",
+        "order_id": "SO-2026-1003",
+        "sku": "SOF-3S-GRY",
+        "title": "三人位布艺沙发 灰",
+        "paid_amount": 399.0,
+        "delivery_date": "2026-11-25",
+        "request_date": "2026-11-26",
+        "reason_code": "QC-WRONG",
+        "reason_text": "下单灰色，收到的是米白色",
+        "has_photo": true,
+        "opened": true,
+        "repeat_returns": 0,
+        "member_level": "普通"
+      },
+      {
+        "ticket_id": "T-004",
+        "order_id": "SO-2026-1004",
+        "sku": "CUS-45-GRN",
+        "title": "高回弹坐垫 45cm 墨绿",
+        "paid_amount": 459.0,
+        "delivery_date": "2026-11-15",
+        "request_date": "2026-11-20",
+        "reason_code": "QC-QUALITY",
+        "reason_text": "坐垫回弹慢，坐半小时塌陷",
+        "has_photo": true,
+        "opened": true,
+        "repeat_returns": 0,
+        "member_level": "金卡"
+      },
+      {
+        "ticket_id": "T-005",
+        "order_id": "SO-2026-1005",
+        "sku": "CHR-DIN-BLK",
+        "title": "餐椅 黑色",
+        "paid_amount": 89.0,
+        "delivery_date": "2026-11-19",
+        "request_date": "2026-11-21",
+        "reason_code": "QC-QUALITY",
+        "reason_text": "第二次说掉漆，要求退",
+        "has_photo": true,
+        "opened": true,
+        "repeat_returns": 3,
+        "member_level": "普通"
+      },
+      {
+        "ticket_id": "T-006",
+        "order_id": "SO-2026-1006",
+        "sku": "CHR-DIN-OAK",
+        "title": "餐椅 橡木色",
+        "paid_amount": 199.0,
+        "delivery_date": "2026-11-16",
+        "request_date": "2026-11-20",
+        "reason_code": "QC-SIZE",
+        "reason_text": "餐椅比想象中小，坐不下",
+        "has_photo": false,
+        "opened": true,
+        "repeat_returns": 0,
+        "member_level": "普通"
+      },
+      {
+        "ticket_id": "T-007",
+        "order_id": "SO-2026-1007",
+        "sku": "TAB-140-WHT",
+        "title": "折叠餐桌 140cm 白",
+        "paid_amount": 349.0,
+        "delivery_date": "2026-11-10",
+        "request_date": "2026-11-20",
+        "reason_code": "QC-NO-NEED",
+        "reason_text": "买多了，不想要了",
+        "has_photo": false,
+        "opened": false,
+        "repeat_returns": 0,
+        "member_level": "普通"
+      },
+      {
+        "ticket_id": "T-008",
+        "order_id": "SO-2026-1008",
+        "sku": "LMP-BED-WHT",
+        "title": "床头小夜灯 白",
+        "paid_amount": 59.0,
+        "delivery_date": "2026-11-17",
+        "request_date": "2026-11-21",
+        "reason_code": "QC-LATE",
+        "reason_text": "承诺三天到，实际七天",
+        "has_photo": true,
+        "opened": false,
+        "repeat_returns": 0,
+        "member_level": "普通"
+      },
+      {
+        "ticket_id": "T-009",
+        "order_id": "SO-2026-1009",
+        "sku": "BED-QUE-180",
+        "title": "实木床架 180cm",
+        "paid_amount": 899.0,
+        "delivery_date": "2026-11-23",
+        "request_date": "2026-11-24",
+        "reason_code": "QC-FAKE",
+        "reason_text": "收到的箱子里是旧衣服",
+        "has_photo": true,
+        "opened": true,
+        "repeat_returns": 0,
+        "member_level": "普通"
+      },
+      {
+        "ticket_id": "T-010",
+        "order_id": "SO-2026-1010",
+        "sku": "BED-QUE-150",
+        "title": "实木床架 150cm",
+        "paid_amount": 699.0,
+        "delivery_date": "2026-11-06",
+        "request_date": "2026-11-20",
+        "reason_code": "QC-QUALITY",
+        "reason_text": "床架异响，螺丝孔对不上",
+        "has_photo": true,
+        "opened": true,
+        "repeat_returns": 0,
+        "member_level": "普通"
       }
-    ],
-    "order": {
-      "order_id": "SYN-ORDER-001",
-      "status": "已签收"
-    }
+    ]
   },
   "sources": [
     {
-      "name": "退货分诊合成样例",
-      "version": "2026-12-10",
-      "note": "synthetic fixture"
+      "name": "合成退货政策",
+      "version": "2026.11"
+    },
+    {
+      "name": "合成客服工单导出",
+      "version": "v3"
     }
-  ],
-  "user_preferences": [
-    "待阶段 B 由用户输入补充"
   ]
 }
