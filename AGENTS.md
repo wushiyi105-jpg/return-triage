@@ -11,6 +11,7 @@
 ## 工程入口
 
 - CLI：`python -m return_triage intake --input examples/return-triage-case.json`
+- 阶段 C CLI：`python -m return_triage agent --input examples/return-triage-case.json`
 - Web：`uvicorn return_triage.iface.web:app`
 - 测试：`pytest -q`
 - 静态检查：`ruff check .`

@@ -16,6 +16,7 @@ jobs:
         python-version: ["3.10", "3.12"]
     env:
       RETURN_TRIAGE_SYNTHETIC_EVIDENCE: evidence/synthetic-http-evidence.json
+      RETURN_TRIAGE_AGENT_EVIDENCE: evidence/agent-plan-evidence.json
       RETURN_TRIAGE_DB: build/return-triage.sqlite3
     steps:
       - name: Checkout
@@ -62,6 +63,26 @@ jobs:
           assert len(data["final_sha256"]) == 64
           print("evidence ok", data["final_sha256"])
           PY
+      - name: Verify agent plan evidence
+        run: |
+          python - <<'PY'
+          import json
+          from pathlib import Path
+          path = Path("evidence/agent-plan-evidence.json")
+          data = json.loads(path.read_text(encoding="utf-8"))
+          assert data["synthetic"] is True
+          assert data["gate_passed"] is True
+          assert data["gate_checks"] == 12
+          assert data["model_http_requests"] == 4
+          assert data["plan"]["step_count"] == 4
+          assert data["plan"]["tool_calls"] == 3
+          assert data["plan"]["tools"] == [
+              "triage_overview", "risk_detail", "ticket_detail",
+          ]
+          assert data["review_id"].startswith("RT-")
+          assert len(data["final_sha256"]) == 64
+          print("agent evidence ok", data["final_sha256"])
+          PY
       - name: Upload JUnit
         if: always()
         uses: actions/upload-artifact@v4
@@ -75,6 +96,13 @@ jobs:
         with:
           name: synthetic-evidence-${{ matrix.python-version }}
           path: evidence/synthetic-http-evidence.json
+          if-no-files-found: warn
+      - name: Upload agent plan evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: agent-evidence-${{ matrix.python-version }}
+          path: evidence/agent-plan-evidence.json
           if-no-files-found: warn
       - name: Doctor
         run: python -m return_triage doctor

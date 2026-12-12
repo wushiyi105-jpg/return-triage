@@ -6,7 +6,7 @@ A customer-service tool that routes return tickets. Given a batch of return requ
 
 The program computes the hard facts: return windows by reason code (15 days for quality issues, 7 days otherwise), days since delivery and days left, responsibility (merchant / buyer / logistics / pending), refund type and amount, freight bearer, the queues a ticket may enter, the priority band, and the SLA. It also flags out-of-window tickets, missing evidence, repeat returns, high-value tickets, and logistics delays.
 
-The runtime model then does what code cannot: it picks a queue and priority inside the allowed sets, explains the routing, and drafts a pending customer reply. The model may not rewrite responsibility, refund type or amount, and the seven gate families must pass before a sheet is produced.
+The runtime model then does what code cannot: it inspects up to five read-only evidence steps (overview, ticket, queue, evidence, risk, SLA, source lookups) and only then picks a queue and priority inside the allowed sets, explains the routing, and drafts a pending customer reply. A final answer is rejected unless at least one tool succeeded first. The model may not rewrite responsibility, refund type or amount, and the seven gate families must pass before a sheet is produced. Confirmation replays every tool observation and its SHA-256 before re-running the gates.
 
 ## Gate families
 
@@ -32,10 +32,15 @@ python -m return_triage intake --input examples/return-triage-case.json --out dr
 export LLM_BASE_URL=https://your-endpoint/v1
 export LLM_MODEL=your-model
 python -m return_triage run --input examples/return-triage-case.json --out review.json
+python -m return_triage agent --input examples/return-triage-case.json --out agent-review.json
 python -m return_triage show --review RT-XXXXXXXXXXXX
+python -m return_triage settings-set --base-url https://your-endpoint/v1 --model your-model --api-key sk-...
+python -m return_triage settings-probe
 
 uvicorn return_triage.iface.web:app --reload
 ```
+
+The Web UI has seven pages: landing, workbench, sheet detail, method, model assistant, BYOK settings, and reliability. The workbench inspects evidence before producing a sheet; the detail page can edit replies, confirm, and export Markdown. BYOK responses only expose the last four characters.
 
 ## Failure behaviour
 

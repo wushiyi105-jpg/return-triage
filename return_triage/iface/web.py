@@ -1,36 +1,48 @@
 """FastAPI entry point for return-triage."""
+
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import HTMLResponse, PlainTextResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from pydantic import BaseModel
 
 from return_triage import __version__
-from return_triage.domain import store
+from return_triage.domain import ai_settings, store
 from return_triage.domain.engine import (
     CaseValidationError,
     GateRejected,
     apply_edits,
     build_draft,
     confirm_review,
+    run_agent_review,
     run_review,
 )
 from return_triage.domain.model import ModelError
+from return_triage.domain.plan import PlanError
 
 ROOT = Path(__file__).resolve().parents[2]
+PACKAGE = Path(__file__).resolve().parents[1]
 SAMPLE_PATH = ROOT / "examples" / "return-triage-case.json"
 
 app = FastAPI(title="退货分诊", version=__version__)
-templates = Jinja2Templates(directory=str(Path(__file__).resolve().parents[1] / "templates"))
+templates = Jinja2Templates(directory=str(PACKAGE / "templates"))
+app.mount("/static", StaticFiles(directory=str(PACKAGE / "static")), name="static")
+
+
+class SettingsBody(BaseModel):
+    base_url: str
+    model: str
+    api_key: str | None = None
 
 
 def db_path() -> Path:
-    return Path(os.environ.get("RETURN_TRIAGE_DB") or "build/return-triage.sqlite3")
+    return store.db_path()
 
 
 def _load(review_id: str) -> dict[str, Any]:
@@ -44,19 +56,59 @@ def _load(review_id: str) -> dict[str, Any]:
     return review
 
 
-@app.get("/", response_class=HTMLResponse)
-def index(request: Request) -> HTMLResponse:
+def _page(request: Request, name: str, title: str, **extra: Any) -> HTMLResponse:
     return templates.TemplateResponse(
         request=request,
-        name="index.html",
+        name=name,
         context={
-            "title": "退货分诊",
-            "difference": "客服工单分流工具",
+            "title": title,
+            "version": __version__,
             "model_task": "结合工单事实选择退货处理队列并生成待确认客服回复",
             "artifact": "退货分办单与回复草稿",
-            "stage": "B · 模型在允许队列内分流并起草回复，七类门禁",
+            "difference": "看整批分流，不做单条工单浏览",
+            **extra,
         },
     )
+
+
+@app.get("/", response_class=HTMLResponse)
+def landing(request: Request) -> HTMLResponse:
+    return _page(request, "landing.html", "退货分诊 · 从工单到分办")
+
+
+@app.get("/workbench", response_class=HTMLResponse)
+def workbench(request: Request) -> HTMLResponse:
+    return _page(request, "workbench.html", "工作台 · 退货分诊")
+
+
+@app.get("/detail/{review_id}", response_class=HTMLResponse)
+def detail_page(request: Request, review_id: str) -> HTMLResponse:
+    return _page(request, "detail.html", "分办单详情 · 退货分诊", review_id=review_id)
+
+
+@app.get("/method", response_class=HTMLResponse)
+def method_page(request: Request) -> HTMLResponse:
+    return _page(request, "method.html", "分诊方法 · 退货分诊")
+
+
+@app.get("/assistant", response_class=HTMLResponse)
+def assistant_page(request: Request) -> HTMLResponse:
+    return _page(request, "assistant.html", "模型助手 · 退货分诊")
+
+
+@app.get("/settings", response_class=HTMLResponse)
+def settings_page(request: Request) -> HTMLResponse:
+    return _page(request, "settings.html", "模型设置 · 退货分诊")
+
+
+@app.get("/about", response_class=HTMLResponse)
+def about_page(request: Request) -> HTMLResponse:
+    return _page(request, "about.html", "可靠性说明 · 退货分诊")
+
+
+@app.get("/sample")
+def sample() -> dict[str, Any]:
+    return json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
 
 
 @app.post("/intake")
@@ -73,14 +125,50 @@ def create_review(case: dict[str, Any]) -> dict[str, Any]:
         review = run_review(case)
     except CaseValidationError as exc:
         raise HTTPException(status_code=422, detail=str(exc)) from exc
-    except (ModelError, GateRejected) as exc:
-        raise HTTPException(status_code=502, detail=f"模型失败或门禁未通过：{exc}") from exc
+    except ModelError as exc:
+        raise HTTPException(status_code=502, detail=f"模型失败：{exc}") from exc
+    except GateRejected as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"message": "模型输出未通过门禁", "failures": exc.report["failures"]},
+        ) from exc
     conn = store.connect(db_path())
     try:
         store.save_review(conn, review)
     finally:
         conn.close()
     return review
+
+
+@app.post("/agent/reviews")
+def create_agent_review(case: dict[str, Any]) -> dict[str, Any]:
+    ai_settings.apply_env()
+    try:
+        review = run_agent_review(case)
+    except CaseValidationError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+    except ModelError as exc:
+        raise HTTPException(status_code=502, detail=f"模型失败：{exc}") from exc
+    except GateRejected as exc:
+        raise HTTPException(
+            status_code=409,
+            detail={"message": "模型输出未通过门禁", "failures": exc.report["failures"]},
+        ) from exc
+    except PlanError as exc:
+        raise HTTPException(status_code=409, detail=f"规划被拒绝：{exc}") from exc
+    conn = store.connect(db_path())
+    try:
+        store.save_review(conn, review)
+    finally:
+        conn.close()
+    return {
+        "review_id": review["review_id"],
+        "status": review["status"],
+        "triage_markdown": review["triage_markdown"],
+        "plan": review["plan"],
+        "plan_explanation": review["plan_explanation"],
+        "plan_summary": review["plan_summary"],
+    }
 
 
 @app.get("/reviews")
@@ -129,12 +217,40 @@ def confirm(review_id: str) -> dict[str, Any]:
         store.save_review(conn, confirmed)
     finally:
         conn.close()
-    return confirmed
+    return {"review_id": confirmed["review_id"], "status": confirmed["status"]}
 
 
-@app.get("/sample")
-def sample() -> dict[str, Any]:
-    return json.loads(SAMPLE_PATH.read_text(encoding="utf-8"))
+@app.post("/digest")
+def digest(case: dict[str, Any]) -> dict[str, str]:
+    from return_triage.domain.spec import canonical_digest
+
+    return {"input_sha256": canonical_digest(case)}
+
+
+@app.get("/api/settings")
+def get_settings() -> dict[str, Any]:
+    return ai_settings.settings_view()
+
+
+@app.post("/api/settings")
+def put_settings(body: SettingsBody) -> dict[str, Any]:
+    try:
+        return ai_settings.save_settings(body.base_url, body.model, body.api_key)
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
+
+
+@app.post("/api/settings/probe")
+def probe_settings() -> dict[str, Any]:
+    try:
+        return ai_settings.probe_saved()
+    except ModelError as exc:
+        raise HTTPException(status_code=502, detail=f"探测失败：{exc}") from exc
+
+
+@app.post("/api/settings/clear-key")
+def clear_settings_key() -> dict[str, Any]:
+    return ai_settings.clear_key()
 
 
 @app.get("/healthz")

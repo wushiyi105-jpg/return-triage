@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.4.0 - 2026-12-12
+
+- 阶段 C：7 个只读证据工具（总览、工单、队列、凭证、风险、SLA、来源），每条观测带 SHA-256。
+- tool-or-final 规划：最多 5 步，final 前必须至少一次成功工具；final 直接复用原有 12 项门禁。
+- 确认时逐工具重放观测内容与 SHA，再重跑门禁，最后校验 input/facts/output/plan/gate 摘要。
+- BYOK：单行 SQLite 保存地址、模型与密钥；nonce + 异或封印，界面只回末四位；支持保存、清除与探测。
+- 7 页 UI：落地、工作台、分办单详情、分诊方法、模型助手、模型设置、可靠性说明；1280 与 390 无横向溢出。
+- CLI 新增 `agent`、`settings-show/set/clear/probe`；补阶段 C 测试与合成 HTTP 规划证据。
+
 ## 0.2.0 - 2026-12-11
 
 - 阶段 B：运行时模型真实参与核心分流，三键输出（summary / decisions / replies）。

@@ -11,7 +11,7 @@ from rich.console import Console
 from rich.table import Table
 
 from return_triage import __version__
-from return_triage.domain import store
+from return_triage.domain import ai_settings, store
 from return_triage.domain.engine import (
     CaseValidationError,
     GateRejected,
@@ -19,16 +19,18 @@ from return_triage.domain.engine import (
     build_draft,
     confirm_review,
     load_case,
+    run_agent_review,
     run_review,
 )
 from return_triage.domain.model import ModelError
+from return_triage.domain.plan import PlanError
 
 app = typer.Typer(help="退货分诊：按原因码与责任规则分流工单并起草客服回复")
 console = Console()
 
 
 def default_db() -> Path:
-    return Path(os.environ.get("RETURN_TRIAGE_DB") or "build/return-triage.sqlite3")
+    return store.db_path()
 
 
 @app.command()
@@ -83,6 +85,39 @@ def run(
     console.print(
         f"工单 {counts['tickets']} 张｜P0 {counts['urgent']} 张｜退款合计 "
         f"¥{counts['refund_total']:.2f}｜门禁 {len(review['gate']['checks'])} 项全过"
+    )
+
+
+@app.command()
+def agent(
+    input_path: Annotated[Path, typer.Option("--input", "-i", exists=True, dir_okay=False)],
+    db: Annotated[Path | None, typer.Option("--db", dir_okay=False)] = None,
+    out: Annotated[Path | None, typer.Option("--out", "-o", dir_okay=False)] = None,
+) -> None:
+    """Plan with read-only tools, then produce the gated triage sheet."""
+    ai_settings.apply_env()
+    try:
+        case = load_case(input_path)
+        review = run_agent_review(case)
+    except CaseValidationError as exc:
+        console.print(f"[red]输入无效：{exc}[/red]")
+        raise typer.Exit(2) from exc
+    except (ModelError, GateRejected, PlanError) as exc:
+        console.print(f"[red]模型失败、门禁未过或规划越界：{exc}[/red]")
+        raise typer.Exit(3) from exc
+    conn = store.connect(db or default_db())
+    try:
+        store.save_review(conn, review)
+    finally:
+        conn.close()
+    if out is not None:
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_text(json.dumps(review, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
+    summary = review["plan_summary"]
+    console.print(f"[green]复核 {review['review_id']} 已生成[/green]")
+    console.print(
+        f"工单 {review['hard_facts']['counts']['tickets']} 张｜规划 {summary['step_count']} 步"
+        f"｜工具 {summary['tool_calls']} 次｜门禁 {len(review['gate']['checks'])} 项全过"
     )
 
 
@@ -188,6 +223,47 @@ def history(
             f"¥{item['refund_total']:.2f}",
         )
     console.print(table)
+
+
+@app.command()
+def settings_show() -> None:
+    """Show the effective BYOK model settings with a masked key."""
+    view = ai_settings.settings_view()
+    console.print(f"source={view['source']} base_url={view['base_url'] or '—'}")
+    console.print(f"model={view['model'] or '—'} key={view['key_masked'] or '未配置'}")
+
+
+@app.command()
+def settings_set(
+    base_url: Annotated[str, typer.Option("--base-url")],
+    model: Annotated[str, typer.Option("--model")],
+    api_key: Annotated[str | None, typer.Option("--api-key")] = None,
+) -> None:
+    """Save model settings in local SQLite; the key is sealed and never echoed."""
+    try:
+        view = ai_settings.save_settings(base_url, model, api_key)
+    except ValueError as exc:
+        console.print(f"[red]{exc}[/red]")
+        raise typer.Exit(2) from exc
+    console.print(f"[green]已保存：{view['model']}（{view['key_masked'] or '未配置密钥'}）[/green]")
+
+
+@app.command()
+def settings_clear() -> None:
+    """Remove the stored API key while keeping base URL and model."""
+    view = ai_settings.clear_key()
+    console.print(f"[green]密钥已清除；模型 {view['model'] or '—'} 保留[/green]")
+
+
+@app.command()
+def settings_probe() -> None:
+    """Probe the saved model with one minimal JSON request."""
+    try:
+        result = ai_settings.probe_saved()
+    except ModelError as exc:
+        console.print(f"[red]探测失败：{exc}[/red]")
+        raise typer.Exit(3) from exc
+    console.print(f"[green]探测成功：{result['model']}[/green]")
 
 
 @app.command()

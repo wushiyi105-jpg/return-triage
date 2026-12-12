@@ -1,0 +1,42 @@
+{% extends "base.html" %}
+{% block content %}
+<section class="hero">
+  <div class="eyebrow">Return triage · 先分办，再回复</div>
+  <h1>别让十张退货工单<br>挤在一个客服队列里。</h1>
+  <p class="lead">
+    程序先算可复算的事实：退货窗口、责任归属、退款类型与金额、运费承担、允许队列、优先级和 SLA。
+    模型只做三件程序做不到的事：在允许集合内选队列、写分流依据、起草待人工确认的客服回复。
+  </p>
+  <div class="actions">
+    <a class="button primary" href="/workbench">打开工作台</a>
+    <a class="button ghost" href="/method">看分诊规则</a>
+  </div>
+  <div class="stats">
+    <div><strong>7</strong><span>只读证据工具</span></div>
+    <div><strong>5</strong><span>步 tool-or-final 上限</span></div>
+    <div><strong>12</strong><span>项门禁逐条校验</span></div>
+    <div><strong>7</strong><span>页可访问界面</span></div>
+  </div>
+</section>
+
+<section class="grid two">
+  <article class="card accent">
+    <span class="kicker">不是自动退款</span>
+    <h2>模型不能越过程序结论</h2>
+    <p>责任、方案、金额与运费由规则算定；模型只能在 <code>allowed_queues</code> 与 <code>allowed_priorities</code> 里选择，写错一个字段就会被门禁拒绝。</p>
+  </article>
+  <article class="card">
+    <span class="kicker">不是单条回复</span>
+    <h2>产出是一整批分办单</h2>
+    <p>每张工单都有队列、优先级、依据和待确认回复。确认时逐工具重放观测内容与 SHA，防止分办单在确认前被悄悄改写。</p>
+  </article>
+</section>
+
+<section class="flow">
+  <h2>四步得到可复核的分办单</h2>
+  <div class="step"><b>01</b><div><h3>校验输入并算硬事实</h3><p>按原因码、签收天数、凭证与历史退货，算出责任、退款、运费、队列与 SLA。</p></div></div>
+  <div class="step"><b>02</b><div><h3>模型先查证据</h3><p>最多 5 步，每步只查一个只读工具；final 前必须至少成功读一次证据。</p></div></div>
+  <div class="step"><b>03</b><div><h3>门禁锁住结论</h3><p>12 项检查覆盖键集、覆盖、队列与优先级、金额、数字回溯、回复一致性与禁用话术。</p></div></div>
+  <div class="step"><b>04</b><div><h3>确认与导出</h3><p>确认时重放全部工具观测并重跑门禁；分办单可检索、改写回复、导出 Markdown。</p></div></div>
+</section>
+{% endblock %}

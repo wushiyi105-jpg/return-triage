@@ -1,0 +1,65 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">分办单详情</div>
+    <h1 id="detail-title">加载分办单中</h1>
+    <p id="detail-sub" class="muted">复核编号 {{ review_id }}</p>
+  </div>
+  <div class="inline">
+    <button id="export-card" class="button ghost">导出 Markdown</button>
+    <button id="confirm-review" class="button primary">确认并锁定</button>
+  </div>
+</div>
+<div id="detail-error" class="error hidden"></div>
+
+<section class="grid summary-grid">
+  <article class="card"><span class="kicker">工单</span><strong id="m-tickets">—</strong><p>本批待分流</p></article>
+  <article class="card"><span class="kicker">P0 急件</span><strong id="m-urgent">—</strong><p>当日首响</p></article>
+  <article class="card"><span class="kicker">退款与补偿</span><strong id="m-refund">—</strong><p>程序算定合计</p></article>
+  <article class="card"><span class="kicker">风控复核</span><strong id="m-risk">—</strong><p>不可先承诺退款</p></article>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <div class="card-head"><h2>批次结论</h2><span id="detail-badge" class="pill">—</span></div>
+  <div id="summary" class="summary">—</div>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <h2>分办单</h2>
+  <div style="overflow-x:auto">
+    <table class="table" id="decision-table">
+      <thead><tr><th>工单</th><th>原因</th><th>责任</th><th>方案</th><th>金额</th><th>队列</th><th>优先级</th><th>SLA</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </div>
+</section>
+
+<section class="grid two" style="margin-top:18px">
+  <article class="card">
+    <h2>分流依据</h2>
+    <div id="basis" class="stack"></div>
+  </article>
+  <article class="card">
+    <h2>风险与待补证</h2>
+    <div id="risks" class="stack"></div>
+  </article>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <h2>待确认客服回复</h2>
+  <div id="replies" class="stack"></div>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <h2>证据规划轨迹</h2>
+  <p class="muted">最多 5 步；final 前必须有成功工具。确认时会逐工具重算并比对内容与 SHA。</p>
+  <div id="trace" class="trace"></div>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <h2>核对信息</h2>
+  <dl class="digests" id="digests"></dl>
+</section>
+{% endblock %}
+{% block scripts %}<script>window.REVIEW_ID = {{ review_id | tojson }};</script><script src="/static/detail.js"></script>{% endblock %}

@@ -7,9 +7,9 @@
 客服每天收到的退货申请长得都差不多：「坏了」「发错了」「不想要了」。真正需要判断的是：这张单该进哪个队列、谁担责、退多少钱、运费谁出、多久内必须回、回复怎么写才不越权。本仓把这件事拆成两半：
 
 - **程序算硬事实**：按原因码套退货窗口（质量类 15 天、无理由 7 天），算签收天数与剩余天数；判定责任归属（商家/买家/物流/待定）、退款类型与金额、运费承担、允许进入的队列、优先级带与 SLA；识别超窗、缺凭证、高频退货、高价值、物流超时等风险。
-- **模型做语义分流**：在允许集合里选定队列与优先级、写分流依据、起草每条待确认客服回复。
+- **模型做语义分流**：先通过 7 个只读工具查总览、风险、工单、队列、SLA 与来源，再在允许集合里选定队列与优先级、写分流依据、起草每条待确认客服回复；最多 5 步，final 前必须至少成功查一次证据。
 
-模型不得改写责任、退款类型和金额；队列与优先级只能从该单允许的集合里选；七类门禁不过就不产出。
+模型不得改写责任、退款类型和金额；队列与优先级只能从该单允许的集合里选；七类门禁不过就不产出。确认时会逐工具重放观测内容与 SHA-256，并重跑同一套门禁。
 
 ## 分流规则（程序固定）
 
@@ -54,13 +54,18 @@ python -m return_triage intake --input examples/return-triage-case.json --out dr
 export LLM_BASE_URL=https://your-endpoint/v1
 export LLM_MODEL=your-model
 python -m return_triage run --input examples/return-triage-case.json --out review.json
+python -m return_triage agent --input examples/return-triage-case.json --out agent-review.json
 python -m return_triage show --review RT-XXXXXXXXXXXX
 python -m return_triage history
+
+# 本地 BYOK（不写入 shell 环境）
+python -m return_triage settings-set --base-url https://your-endpoint/v1 --model your-model --api-key sk-...
+python -m return_triage settings-probe
 
 uvicorn return_triage.iface.web:app --reload
 ```
 
-Web 工作台支持载入样例、运行分诊、查看分办表与依据、改写回复（保存时重跑门禁）、确认定稿与历史回访。
+Web 提供 7 页：落地、工作台、分办单详情、分诊方法、模型助手、BYOK 设置、可靠性说明。工作台支持载入样例、先查证据再生成分办单、查看规划轨迹与历史；详情页可改写回复（保存时重跑门禁）、确认定稿、导出 Markdown。BYOK 只回末四位掩码。
 
 ## 输入结构
 
@@ -81,12 +86,15 @@ Web 工作台支持载入样例、运行分诊、查看分办表与依据、改�
 ```text
 return_triage/
   domain/       spec（校验/词表/策略）· facts（硬事实）· model（模型客户端）
-                gate（七类门禁）· engine（编排）· render（分办单）· store（SQLite）
+                tools（7 个只读证据工具）· plan（tool-or-final 与重放）
+                ai_settings（BYOK）· gate（七类门禁）· engine（编排）
+                render（分办单）· store（SQLite）
   iface/        Typer CLI / FastAPI Web
-  templates/    Web 工作台
+  templates/    7 页界面
+  static/       CSS 与工作台/详情/设置脚本
 examples/       合成输入
-docs/           能力边界、构建状态、商用标准
-tests/          契约、硬事实、模型、门禁、端到端流程
+docs/           能力边界、构建状态、商用标准、页面与自检、截图
+tests/          契约、硬事实、模型、门禁、阶段 C 规划与端到端流程
 ```
 
 ## 开发边界

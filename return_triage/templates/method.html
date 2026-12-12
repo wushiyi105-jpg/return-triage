@@ -1,0 +1,52 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Method</div>
+    <h1>先由规则定结论，再让模型做选择与表达</h1>
+    <p class="muted">这份方法页回答一个问题：为什么同一张工单，换一个模型也不该换掉责任、金额和可进入队列。</p>
+  </div>
+</div>
+
+<section class="grid two">
+  <article class="card">
+    <h2>硬事实怎么算</h2>
+    <ul class="checklist">
+      <li>质量类窗口 15 天，无理由窗口 7 天；超窗直接判买家责任并拒退。</li>
+      <li>运输破损有照片走物流理赔并 P0；无照片只能待补证。</li>
+      <li>发错货判商家责任，走仓库复核并换货。</li>
+      <li>质量问题有照片全额退款；高频退货先风控复核。</li>
+      <li>空包调包强制 P0 风控；物流超时只按固定补偿部分退款。</li>
+      <li>金额达到 2000 元或剩余窗口 ≤1 天触发 P0；P0 SLA 24 小时，其余 48 小时。</li>
+    </ul>
+  </article>
+  <article class="card">
+    <h2>模型只拿这些自由度</h2>
+    <ul class="checklist">
+      <li>从 <code>allowed_queues</code> 选一个队列，不允许自造队列。</li>
+      <li>从 <code>allowed_priorities</code> 选一个优先级，不允许把 P0 降成 P2。</li>
+      <li>写 40–260 字分流依据，必须引用该工单的签收天数、窗口、金额等事实。</li>
+      <li>写 40–300 字客服回复，必须与退款类型一致，不得承诺待补证/待核实的全额退款。</li>
+    </ul>
+  </article>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <h2>12 项门禁</h2>
+  <div class="gate-grid">
+    <div><b>G1</b><span>结构、长度、枚举键集</span></div>
+    <div><b>G2</b><span>决策与回复恰好覆盖全部工单</span></div>
+    <div><b>G3</b><span>队列、优先级、责任、金额与程序一致</span></div>
+    <div><b>G4</b><span>数字只能回溯到全局或本工单事实</span></div>
+    <div><b>G5</b><span>回复与退款类型一致</span></div>
+    <div><b>G6</b><span>引用的工单编号必须存在</span></div>
+    <div><b>G7</b><span>拦截返现、删评、威胁等表述</span></div>
+    <div><b>PLAN</b><span>final 前至少一次成功工具</span></div>
+  </div>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <h2>为什么不是直接让模型分诊</h2>
+  <p>直接让模型读工单，它可能把超窗工单判成可退，也可能在待补证时先承诺全额退款。这里把责任、金额、运费和可选队列先算死，模型只能在允许集合内做选择；选择错了，门禁会逐条指出哪个工单、哪个字段不符。</p>
+</section>
+{% endblock %}

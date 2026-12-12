@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Model assistant</div>
+    <h1>模型先查证据，再选队列</h1>
+    <p class="muted">规划器每一步只能做一个决定：调用一个只读工具，或当证据足够时输出 final。最多 5 步。</p>
+  </div>
+  <span class="pill">tool-or-final</span>
+</div>
+
+<section class="grid two">
+  <article class="card accent">
+    <h2>七个只读工具</h2>
+    <div class="stack">
+      <div class="action"><b>triage_overview</b><p>店铺、政策、工单数、急件、待补证、风控、高价值与队列分布。</p></div>
+      <div class="action"><b>ticket_detail</b><p>按 T 编号读取原因、签收天数、窗口、责任、方案、金额、运费与允许集合。</p></div>
+      <div class="action"><b>queue_detail</b><p>按队列名读取可进入该队列的工单、优先级、金额与 SLA。</p></div>
+      <div class="action"><b>evidence_detail</b><p>按 T 编号读取照片、拆封、买家陈述、历史退货与风险标记。</p></div>
+      <div class="action"><b>risk_detail</b><p>读取风控复核、高价值、频繁退货与空包调包工单。</p></div>
+      <div class="action"><b>sla_detail</b><p>按 P0/P1/P2 读取候选工单、SLA 小时数。</p></div>
+      <div class="action"><b>source_lookup</b><p>按 S 序号读取来源名称与版本。</p></div>
+    </div>
+  </article>
+  <article class="card">
+    <h2>一次真实的规划形状</h2>
+    <div class="trace">
+      <ol>
+        <li><b>triage_overview</b>：先确认急件、待补证与风控数量。</li>
+        <li><b>ticket_detail</b>：核对 T-1001 的窗口与金额。</li>
+        <li><b>risk_detail</b>：确认哪些工单不可先承诺退款。</li>
+        <li><b>final</b>：输出全部工单的队列、优先级、依据与回复。</li>
+      </ol>
+    </div>
+    <p class="muted" style="margin-top:16px">工具观测都带 SHA-256；确认时逐工具重算，内容或摘要不符就拒绝确认。规划过程中参数错误会记录失败步骤，但 final 前仍必须至少有一次成功观测。</p>
+  </article>
+</section>
+
+<section class="card" style="margin-top:18px">
+  <h2>模型不能做什么</h2>
+  <ul class="checklist">
+    <li>不能改责任归属、退款类型、退款金额、运费承担或 SLA。</li>
+    <li>不能新增、删除、合并工单，也不能跳过 final 前的证据读取。</li>
+    <li>不能承诺待补证/待核实工单的全额退款，不能返现、删评或私下转账。</li>
+    <li>不能使用输入之外的数字，不能跨工单借用金额或天数。</li>
+  </ul>
+</section>
+{% endblock %}
