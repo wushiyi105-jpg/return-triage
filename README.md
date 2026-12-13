@@ -107,4 +107,4 @@ tests/          契约、硬事实、模型、门禁、阶段 C 规划与端到�
 
 ## 作者
 
-小米 · GitHub @wushiyi105-jpg · 17612850106
+Alistair Monroe · GitHub @wuAlistair Monroe105-jpg · ValterRandy@outlook.com
