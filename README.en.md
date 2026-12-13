@@ -48,4 +48,4 @@ Missing model configuration, timeouts, non-2xx responses, non-JSON bodies and ke
 
 ## Author
 
-Alistair Monroe · GitHub @wuAlistair Monroe105-jpg · ValterRandy@outlook.com
+Alistair Monroe · GitHub @wushiyi105-jpg · ValterRandy@outlook.com
