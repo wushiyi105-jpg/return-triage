@@ -77,7 +77,7 @@ def _basis(ticket: dict[str, Any], queue: str, priority: str) -> str:
     )
 
 
-def build_output(facts: dict[str, Any]) -> dict[str, Any]:
+def build_output(facts: dict[str, Any], variant: int = 0) -> dict[str, Any]:
     decisions = []
     replies = []
     for ticket in facts["tickets"]:
@@ -110,4 +110,8 @@ def build_output(facts: dict[str, Any]) -> dict[str, Any]:
         "空包调包与高频退货必须先走风险核实，不能先承诺退款；"
         "超窗与无理由工单按政策拒绝或走标准退货，避免把规则成本转嫁给商家。"
     )
-    return {"summary": summary, "decisions": decisions, "replies": replies}
+    result = {"summary": summary, "decisions": decisions, "replies": replies}
+    if variant:
+        result["summary"] = "复核版本：" + summary
+        result["replies"][0]["text"] += "（复核版本）"
+    return result

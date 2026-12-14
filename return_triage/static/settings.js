@@ -12,17 +12,24 @@ function clearError() {
 }
 
 function render(view) {
-  $("#settings-source").textContent = view.source === "database" ? "数据库配置" : "环境变量";
-  $("#v-source").textContent = view.source;
-  $("#v-base").textContent = view.base_url || "—";
-  $("#v-model").textContent = view.model || "—";
+  const labels = {
+    environment: "环境变量（逐字段优先）",
+    database: "SQLite 保存值",
+    mixed: "环境变量 + SQLite 混合",
+    unset: "未配置",
+  };
+  const source = labels[view.source] || view.source;
+  $("#settings-source").textContent = source;
+  $("#v-source").textContent = source;
+  $("#v-base").textContent = view.base_url || "未配置";
+  $("#v-model").textContent = view.model || "未配置";
   $("#v-key").textContent = view.key_masked || "未配置";
   $("#v-updated").textContent = view.updated_at || "—";
   $("#settings-updated").textContent = view.updated_at || "";
   $("#base-url").value = view.base_url || "";
   $("#model-name").value = view.model || "";
   $("#api-key").value = "";
-  $("#api-key").placeholder = view.has_key ? `已保存 ${view.key_masked}` : "只显示末四位";
+  $("#api-key").placeholder = view.has_key ? `已生效 ${view.key_masked}` : "只显示密钥末四位";
 }
 
 async function load() {

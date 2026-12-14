@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import json
-import os
 from pathlib import Path
 from typing import Annotated
 
@@ -95,7 +94,6 @@ def agent(
     out: Annotated[Path | None, typer.Option("--out", "-o", dir_okay=False)] = None,
 ) -> None:
     """Plan with read-only tools, then produce the gated triage sheet."""
-    ai_settings.apply_env()
     try:
         case = load_case(input_path)
         review = run_agent_review(case)
@@ -273,8 +271,9 @@ def doctor() -> None:
     sample = root / "examples" / "return-triage-case.json"
     console.print(f"package=return_triage version={__version__}")
     console.print(f"sample={'ok' if sample.exists() else 'missing'} path={sample}")
-    configured = bool(os.environ.get("LLM_BASE_URL")) and bool(os.environ.get("LLM_MODEL"))
-    console.print(f"model_config={'ok' if configured else 'missing'}")
+    view = ai_settings.settings_view()
+    configured = bool(view["base_url"]) and bool(view["model"])
+    console.print(f"model_config={'ok' if configured else 'missing'} source={view['source']}")
     if not sample.exists():
         raise typer.Exit(1)
 

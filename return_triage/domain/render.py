@@ -96,7 +96,14 @@ def render_sheet(review: dict[str, Any]) -> str:
     )
     lines.append(
         f"- 摘要：input {review['input_sha256'][:8]} / facts {review['hard_facts_sha256'][:8]} / "
-        f"model {review['model_output_sha256'][:8]} / final {review['final_sha256'][:8]}"
+        f"原模型稿 {review.get('original_output_sha256', '')[:8]} / "
+        f"编辑终稿 {review.get('edited_output_sha256', '')[:8]} / "
+        f"final {review['final_sha256'][:8]}"
+    )
+    lines.append(
+        f"- 来源：原模型稿 {review.get('original_output_sha256', '')}"
+        f"｜编辑终稿 {review.get('edited_output_sha256', '')}"
+        f"｜编辑 {len(review.get('edit_log') or [])} 处回复"
     )
     lines.append("")
     lines.append(

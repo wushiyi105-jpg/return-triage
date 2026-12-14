@@ -25,6 +25,10 @@ class ModelState:
         self.last_body: dict[str, Any] | None = None
         self.base_url: str = ""
         self.queue: list[str] = []
+        self.bodies: list[dict[str, Any] | None] = []
+        self.authorizations: list[str] = []
+        self.paths: list[str] = []
+        self.exchanges: list[dict[str, Any]] = []
 
     def answer(self, payload: dict[str, Any] | str) -> None:
         if isinstance(payload, str):
@@ -37,6 +41,9 @@ class ModelState:
             item if isinstance(item, str) else json.dumps(item, ensure_ascii=False)
             for item in payloads
         ]
+
+    def queue_answers(self, payloads: list[dict[str, Any] | str]) -> None:
+        self.enqueue(payloads)
 
     def fail(self, status: int) -> None:
         self.status = status
@@ -52,10 +59,21 @@ def _handler(state: ModelState) -> type[BaseHTTPRequestHandler]:
                 state.last_body = json.loads(raw)
             except ValueError:
                 state.last_body = None
+            state.bodies.append(state.last_body)
+            state.authorizations.append(self.headers.get("Authorization", ""))
+            state.paths.append(self.path)
             state.requests += 1
             if state.delay:
                 time.sleep(state.delay)
             content = state.queue.pop(0) if state.queue else state.content
+            state.exchanges.append(
+                {
+                    "path": self.path,
+                    "authorization": self.headers.get("Authorization", ""),
+                    "request": state.last_body,
+                    "response": content,
+                }
+            )
             body = json.dumps(
                 {"choices": [{"message": {"content": content}}]}, ensure_ascii=False
             ).encode("utf-8")
@@ -84,6 +102,29 @@ def model_server() -> ModelState:
         server.shutdown()
         server.server_close()
         thread.join(timeout=2)
+
+
+@pytest.fixture
+def server_factory():
+    """Create independent synthetic endpoints for live BYOK tests."""
+    created: list[tuple[ModelState, ThreadingHTTPServer, threading.Thread]] = []
+
+    def make() -> ModelState:
+        state = ModelState()
+        server = ThreadingHTTPServer(("127.0.0.1", 0), _handler(state))
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        state.base_url = f"http://127.0.0.1:{server.server_address[1]}/v1"
+        created.append((state, server, thread))
+        return state
+
+    try:
+        yield make
+    finally:
+        for _, server, thread in created:
+            server.shutdown()
+            server.server_close()
+            thread.join(timeout=2)
 
 
 @pytest.fixture

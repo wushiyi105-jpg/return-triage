@@ -94,8 +94,10 @@ function render(review) {
   const rows = [
     ["输入", review.input_sha256],
     ["硬事实", review.hard_facts_sha256],
-    ["模型输出", review.model_output_sha256],
+    ["原模型稿", review.original_output_sha256 || review.model_output_sha256],
+    ["编辑终稿", review.edited_output_sha256 || review.model_output_sha256],
     ["最终", review.final_sha256],
+    ["编辑", `${(review.edit_log || []).length} 处回复变更`],
     ["门禁", `${review.gate.checks.length} 项 · ${review.gate.passed ? "全过" : "未过"}`],
   ];
   $("#digests").innerHTML = rows
