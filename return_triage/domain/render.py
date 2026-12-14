@@ -40,7 +40,9 @@ def render_sheet(review: dict[str, Any]) -> str:
     )
     lines.append(f"- 本批退款与补偿合计 {_money(counts['refund_total'])}")
     if facts["counts"]["by_queue"]:
-        detail = "、".join(f"{queue} {count} 张" for queue, count in counts["by_queue"].items())
+        detail = "、".join(
+            f"{queue} {count} 张" for queue, count in sorted(counts["by_queue"].items())
+        )
         lines.append(f"- 默认队列分布：{detail}")
     lines.append("")
     if output.get("summary"):
